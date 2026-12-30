@@ -259,18 +259,18 @@
 
   // Оформление хранится независимо от тарифа на сборку.
   const styles={
-    'Скандинавский':['Дуб','#365648','#3c3934','#9c3546',0],
-    'Сердечки на берёзе':['Берёза','#814355','#bc9450','#b32953',1],
-    'Лофт':['Орех','#282b2d','#111416','#faf2df',0],
-    'Минимализм':['Без текстуры','#e4dfd4','#706856','#29493b',0,'#f3efe6'],
-    'Японский':['Ясень','#74634e','#343338','#875d4f',0],
-    'Графика':['Клён','#223850','#c99565','#294761',3],
-    'Морской':['Без текстуры','#224767','#bd9355','#32658c',5,'#ebe6dc'],
-    'Ретро':['Вишня','#435345','#b79a69','#e9c389',10],
-    'Луговые цветы':['Сосна','#61735a','#594830','#fcf5dd',12],
-    'Звёздная ночь':['Без текстуры','#13263e','#b09766','#f6d280',13,'#32466b'],
-    'Шахматный клуб':['Венге','#353232','#af8753','#e1d6be',4],
-    'Мемфис':['Без текстуры','#39578a','#d2866f','#a33c66',18,'#f2c469']
+    'Каррара и графит':[1,'#282a2b','#373636','#ebebed'],
+    'Шалфей и бетон':[7,'#738074','#272921','#8a9484'],
+    'Красное дерево':[9,'#643525','#b9b6ad','#934d36'],
+    'Натуральный дуб':[10,'#b38960','#3c3934','#cca06a'],
+    'Светлый ясень':[12,'#ceb89f','#474338','#e5d7c6'],
+    'Тёмный мрамор и латунь':[2,'#262628','#bc9450','#343434'],
+    'Золотые прожилки':[3,'#e1d6c3','#a47a40','#faf4e9'],
+    'Изумруд и бронза':[4,'#223932','#ad8458','#246457'],
+    'Орех и сталь':[11,'#414849','#c2c6c7','#764a35'],
+    'Тёплый травертин':[6,'#a68165','#5b4431','#d0b89c'],
+    'Терраццо и песок':[8,'#ccbca5','#83624c','#eee5d9'],
+    'Однотонный':[0,'#2c483e','#272921','#e7e2d5']
   };
   let zoom=1, pending=0;
   const current=()=>catalog[$('variant').value];
@@ -286,31 +286,35 @@
     $(id).replaceChildren(...values.map(([key,label])=>new Option(label,key)));
   }
   options('styleName',Object.keys(styles).map(x=>[x,x]).concat([['manual','Своя палитра']]));
-  options('print',prints.map((p,i)=>[i,p]));
-  options('wood',Object.keys(timber).map(x=>[x,x]));
+  options('film',films.map((p,i)=>[i,p]));
   function preset(){
     const style=styles[$('styleName').value];if(!style)return;
-    const [wood,body,hardware,ink,print,face]=style;
-    $('wood').value=wood;$('bodyColor').value=body;$('hardware').value=hardware;
-    $('ink').value=ink;$('face').value=face||timber[wood][0];$('print').value=print;
-    $('tile').value=18;drawPreview();
+    const [film,body,hardware,face]=style;
+    $('bodyColor').value=body;$('hardware').value=hardware;
+    $('face').value=face;$('film').value=film;
+    $('tile').value=100;drawPreview();
   }
   $('styleName').addEventListener('change',preset);
-  for(const id of ['wood','face','ink','hardware','bodyColor','print','tile']){
+  const upholstered=()=>$('kind').value==='sofa'||$('variant').value==='banquette';
+  function worktop(){
+    return $('kind').value==='kitchen' && (detailed()?modules.some(m=>['base','corner'].includes(m.type)):$('variant').value!=='pantry');
+  }
+  for(const id of ['film','face','hardware','bodyColor','tile']){
     $(id).addEventListener('input',()=>{
-      if(id==='wood')$('face').value=timber[$('wood').value][0];
+      if(id==='face'&&!worktop()&&!upholstered())$('film').value=0;
       $('styleName').value='manual';drawPreview();
     });
   }
   function appearance(){
     return {body:$('bodyColor').value,face:$('face').value,hardware:$('hardware').value,
-      ink:$('ink').value,print:+$('print').value,tile:+$('tile').value,wood:$('wood').value};
+      film:upholstered()?0:+$('film').value,tile:+$('tile').value};
   }
   function describe(){
     const l=appearance();
+    if(upholstered())return current()[1]+' · Обивка '+l.face+' · Каркас '+l.body;
     return [detailed()?'Модульная кухня':current()[1],$('styleName').selectedOptions[0].textContent,
-     'Текстура — '+l.wood,'Поверхность '+l.face,'Каркас '+l.body,'Фурнитура '+l.hardware,
-     prints[l.print]+(l.print?' '+l.ink+', шаг '+l.tile+' см':'')].join(' · ');
+     (worktop()?'Столешница — ':'Поверхность — ')+films[l.film]+(l.film?', масштаб '+l.tile+'%':''),
+     worktop()||!l.film?'Цвет поверхности '+l.face:'','Каркас '+l.body,'Фурнитура '+l.hardware].filter(Boolean).join(' · ');
   }
   function thumbnail(parent,label,width,height,action){
     const button=document.createElement('button');
@@ -325,20 +329,43 @@
       const id=opt.value;
       const pen=thumbnail('thumbs',opt.textContent,144,106,()=>{$('variant').value=id;chooseModel()});
       renderScene(pen,144,106,furniture(id),catalog[id].slice(2,5),.55,.37,1,
-       {body:'#44594f',face:'#cfa97f',ink:'#654534',hardware:'#433d32',print:0,tile:20,wood:'Дуб'});
+       {body:'#44594f',face:'#cfa97f',hardware:'#433d32',film:0,tile:100});
     }
   }
-  prints.forEach((name,k)=>{
-    const pen=thumbnail('samples',name,60,60,()=>{
-      $('print').value=k;$('print').dispatchEvent(new Event('input'));
+  const atlas=new Image();
+  atlas.onload=()=>{
+    films.forEach((name,k)=>{
+      const pen=thumbnail('samples',name,256,256,()=>{
+        $('film').value=k;$('film').dispatchEvent(new Event('input'));
+      });
+      if(!k){
+        pen.fillStyle='#eeeae2';pen.fillRect(0,0,256,256);
+        pen.strokeStyle='#7a7f74';pen.lineWidth=7;pen.beginPath();pen.moveTo(20,236);pen.lineTo(236,20);pen.stroke();
+      }else{
+        const side=atlas.naturalWidth/4;
+        pen.drawImage(atlas,((k-1)%4)*side+4,Math.floor((k-1)/4)*side+4,side-8,side-8,0,0,256,256);
+        filmMaps[k]=pen.getImageData(0,0,256,256).data;
+      }
     });
-    pen.fillStyle='#efe5d4';pen.fillRect(0,0,60,60);pen.fillStyle='#8c344c';
-    for(let i=0;i<60;i++)for(let j=0;j<60;j++){
-      if(k?motif(k,i/60,j/60):Math.abs(i+j-60)<2)pen.fillRect(i,j,1,1);
-    }
-  });
+    drawPreview();
+  };
+  atlas.onerror=()=>{ $('filmNote').textContent='Не удалось загрузить образцы. Обновите страницу.'; };
+  atlas.src='assets/films.webp';
+  document.querySelectorAll('.example').forEach(link=>link.addEventListener('click',event=>{
+    if(!$('viewer').showModal)return;
+    event.preventDefault();
+    $('large').src=link.href;$('large').alt=link.querySelector('img').alt;
+    $('viewer').showModal();
+  }));
+  $('viewer').addEventListener('click',e=>{if(e.target===$('viewer'))$('viewer').close()});
+  document.querySelectorAll('[data-model]').forEach(link=>link.addEventListener('click',()=>{
+    const id=link.dataset.model;
+    $('kind').value=catalog[id][0];chooseKind();
+    $('variant').value=id;chooseModel();
+    $('styleName').value=link.dataset.style;preset();showPage('finish');
+  }));
   function markSamples(){
-    for(const [container,id] of [['thumbs','variant'],['samples','print']]){
+    for(const [container,id] of [['thumbs','variant'],['samples','film']]){
       Array.from($(container).children).forEach((el,i)=>el.setAttribute('aria-pressed',String(i===$(id).selectedIndex)));
     }
   }
@@ -359,11 +386,17 @@
     const {w,h,d}=getDimensions();
     const title=detailed()?'Модульная кухня':current()[1];
     markSamples();
-    $('spacing').textContent=$('tile').value+' см';
+    $('filmField').hidden=$('presetField').hidden=upholstered();
+    const coated=appearance().film!==0;
+    $('filmSize').hidden=!coated;
+    $('spacing').textContent=$('tile').value+'%';
+    $('faceLabel').textContent=upholstered()?'Обивка':worktop()?'Фасады':coated?'Снять плёнку и выбрать цвет':'Фасад / верх';
+    $('filmNote').textContent=worktop()?'Плёнка на столешнице. Цвет фасадов можно выбрать отдельно.':
+      $('kind').value==='table'?'Плёнка покрывает столешницу и лицевые панели.':'Фактура показана на основных поверхностях модели.';
     $('modelTitle').textContent=title;
     $('measures').textContent=[w,h,d].join(' × ')+' см';
     $('quickPrice').textContent=$('price').textContent+' ↗';
-    canvas.setAttribute('aria-label',title+' · '+$('measures').textContent+' · '+prints[+$('print').value]);
+    canvas.setAttribute('aria-label',title+' · '+$('measures').textContent+' · '+films[appearance().film]);
     cancelAnimationFrame(pending);
     pending=requestAnimationFrame(()=>{
       const rect=canvas.getBoundingClientRect();
@@ -453,7 +486,7 @@
       ? modules.map((item, index) => `${index + 1}. ${moduleNames[item.type]} — ${item.width} мм`).join('\n')
       : 'Не используется';
     const body = [
-      'Заявка FORME — сборка мебели в Новосибирске',
+      'Заявка FORME — сборка мебели на заказ в Новосибирске',
       `Имя: ${$('customerName').value.trim()}`,
       `Телефон: ${$('customerPhone').value.trim()}`,
       `Email клиента: ${$('customerEmail').value.trim() || 'не указан'}`,

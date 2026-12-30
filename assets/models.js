@@ -47,13 +47,8 @@ const catalog = {
  custom:['other','Другая мебель',100,100,50,2500]
 };
 
-const timber = {
- 'Без текстуры':['#9eada4',0,0], 'Дуб':['#c69c70',19,6], 'Орех':['#896048',29,5],
- 'Сосна':['#e6bd8b',24,3], 'Ясень':['#d7c3a5',17,8], 'Берёза':['#ead8bd',10,4],
- 'Венге':['#51413a',25,10], 'Бук':['#d8a583',12,9], 'Вишня':['#a75e47',18,7],
- 'Клён':['#e6c6a0',11,5], 'Тик':['#ae7646',30,8], 'Махагон':['#793d32',19,11]
-};
-const prints=['Без рисунка','Сердечки','Горошек','Ромбики','Шахматы','Полосы','Поперечные полосы','Диагональ','Ёлочка','Сетка','Кольца','Волны','Цветы','Звёзды','Крестики','Плюсы','Шевроны','Клетка','Конфетти','Лепестки','Треугольники','Арки'];
+const films=['Без плёнки','Белый мрамор Каррара','Чёрный мрамор','Мрамор с золотыми прожилками','Зелёный мрамор','Серый гранит','Травертин','Бетон','Терраццо','Красное дерево · махагон','Натуральный дуб','Тёмный орех','Белёный ясень','Венге','Сосна','Вишня','Клён'];
+const filmMaps=[];
 // Нормализованные координаты. Y направлен вверх, Z — к зрителю.
 function furniture(id,parts) {
  const shapes=[], group=catalog[id][0];
@@ -112,7 +107,7 @@ function furniture(id,parts) {
     box(x,0,-.035,w,.05,.86,2);
     if(i===1||id==='island')drawers(x,.05,0,w,h-.05,.96,3);
     else doors(x,.05,0,w,h-.05,.96,type==='corner'?2:1);
-    box(x,h,0,w,h>.5?.05:.022,1,1);
+    box(x,h,0,w,h>.5?.05:.022,1,5);
    }
    if(type==='upper'||(!parts&&id==='straight'))doors(x,.635,-.2,w,.365,.6,1);
   });
@@ -145,8 +140,8 @@ function furniture(id,parts) {
   }else {legs(.22);box(0,0,-.475,1,1,.05,1)}
   for(const y of id==='loft'?[.75]:tall?[.12,.75]:[.21]){
    const h=tall?.07:.15;
-   box(0,y,0,1,h,.95);box(0,y+h,0,.96,h,.94,3);
-   box(0,y+2*h,.13,.98,h*.28,.69,1);
+   box(0,y,0,1,h,.95,1);box(0,y+h,0,.96,h,.94,3);
+   box(0,y+2*h,.13,.98,h*.28,.69,6);
    const count=id==='single'||tall?1:2;
    for(let i=0;i<count;i++)box((i+.5)/count-.5,y+2*h,-.32,.81/count,h*.52,.17,3);
   }
@@ -169,40 +164,18 @@ function furniture(id,parts) {
  return shapes;
 }
 
-// Текстура строится в координатах поверхности, отдельно от камеры.
-function motif(k,u,v){
- const x=u-Math.floor(u)-.5,y=v-Math.floor(v)-.5,a=Math.abs(x),b=Math.abs(y),r=x*x+y*y;
- switch(k){
- case 1:{const X=x*3.35,Y=-y*3.35+.14;return (X*X+Y*Y-1)**3<X*X*Y**3}
- case 2:return r<.052;
- case 3:return a+b<.34;
- case 4:return x*y>0;
- case 5:return a<.16;
- case 6:return b<.16;
- case 7:return Math.abs(x+y)<.13||Math.abs(x+y)>.87;
- case 8:return (Math.floor((y+a)*5)&1)===1;
- case 9:return a<.035||b<.035;
- case 10:return r>.07&&r<.13;
- case 11:return Math.abs(y-.2*Math.sin(x*6.283))<.055;
- case 12:return r<.08+.063*Math.cos(6*Math.atan2(x,y));
- case 13:return Math.sqrt(r)<.245+.116*Math.cos(5*Math.atan2(x,-y));
- case 14:return Math.abs(a-b)<.05&&a<.32;
- case 15:return Math.min(a,b)<.06&&Math.max(a,b)<.3;
- case 16:return Math.abs(y-a+.25)<.09;
- case 17:return a<.08||b<.08||Math.abs(a-.21)<.024||Math.abs(b-.21)<.024;
- case 18:return (x+.18)**2+(y-.2)**2<.009||(x-.23)**2+(y+.2)**2<.015||a<.05&&b<.16;
- case 19:return (x+.18)**2+(y+.18)**2<.19&&(x-.18)**2+(y-.18)**2<.19;
- case 20:return a<(y+.4)*.5&&y<.32;
- case 21:return y<0?r>.095&&r<.16:a>.31&&a<.4;
- default:return false;
- }
+// Зеркальное продолжение рисунка за границами образца.
+function filmIndex(v){
+ const t=(v+0.5)%2;
+ return Math.round(255*(1-Math.abs(Math.abs(t)-1)));
 }
 function renderScene(ctx,W,H,shapes,size,yaw,pitch,zoom,look){
  const [w,h,d]=size,sy=Math.sin(yaw),cy=Math.cos(yaw),sp=Math.sin(pitch),cp=Math.cos(pitch);
  const scale=zoom*Math.min(W*.82/(w*Math.abs(cy)+d*Math.abs(sy)),H*.75/(h*cp+(w*Math.abs(sy)+d*Math.abs(cy))*Math.abs(sp)));
  const frame=ctx.createImageData(W,H),pix=frame.data,depth=new Float32Array(W*H).fill(-Infinity);
- const colors=[look.body,look.face,look.hardware,'#eee9df','#aabfc3',look.ink].map(c=>[1,3,5].map(i=>parseInt(c.slice(i,i+2),16)));
- const [,grain,freq]=timber[look.wood],tile=look.tile;
+ const colors=[look.body,look.face,look.hardware,'#eee9df','#aabfc3',look.face,'#9aa99f'].map(c=>[1,3,5].map(i=>parseInt(c.slice(i,i+2),16)));
+ const map=filmMaps[look.film],span=1.8*look.tile;
+ const surface=shapes.some(o=>o.m===5)?5:1;
  for(let y=0;y<H;y++)for(let x=0;x<W;x++){
   const p=(y*W+x)*4,dx=(x-W/2)/(scale*Math.max(w,d)*.51),dy=(y-H/2-scale*h*cp*.5)/(H*.09);
   const c=241-12*y/H-45*Math.exp(-dx*dx-dy*dy);
@@ -213,7 +186,7 @@ function renderScene(ctx,W,H,shapes,size,yaw,pitch,zoom,look){
   const t=x*sy+z*cy;
   return [W/2+(x*cy-z*sy)*scale,H/2-(y*cp-t*sp)*scale,t*cp+y*sp,u,v];
  }
- function triangle(A,B,C,m,light,paint){
+ function triangle(A,B,C,m,light){
   const [x,y,z,u,v]=A,bx=B[0]-x,by=B[1]-y,cx=C[0]-x,cy=C[1]-y,det=bx*cy-cx*by;
   if(Math.abs(det)<.01)return;
   const l=Math.max(0,Math.floor(Math.min(x,B[0],C[0]))),r=Math.min(W-1,Math.ceil(Math.max(x,B[0],C[0]))),
@@ -225,33 +198,31 @@ function renderScene(ctx,W,H,shapes,size,yaw,pitch,zoom,look){
    if(D<depth[a])continue;
    depth[a]=D;
    const U=u+k*(B[3]-u)+q*(C[3]-u),V=v+k*(B[4]-v)+q*(C[4]-v);
-   const ink=paint&&look.print&&motif(look.print,U/tile,V/tile);
-   const rgb=colors[ink?5:m];
-   let tone=0;
-   if(!ink&&m===1&&grain){
-    const s=V*freq+.55*Math.sin(U*.054+V*.26)+.33*Math.sin(U*.109+V*.51);
-    tone=grain*(.32*Math.sin(s)+.19*Math.sin(s*3.81)+.24*Math.sin(s*.32)+.12*Math.sin(U*55+V*97));
-   }
    const p=a*4;
-   for(let c=0;c<3;c++)pix[p+c]=(rgb[c]+tone)*light;
+   if(map&&m===surface){
+    const sample=4*(filmIndex(U/span)+256*filmIndex(V/span));
+    for(let c=0;c<3;c++)pix[p+c]=map[sample+c]*light;
+   }else{
+    for(let c=0;c<3;c++)pix[p+c]=colors[m][c]*light;
+   }
   }
  }
  for(const o of shapes){
   const {x,y,z,m}=o,X=o.w/2,Z=o.d/2,Y=y+o.h;
-  function quad(a,b,c,e,L,paint=false){
-   triangle(a,b,c,m,L,paint);triangle(a,c,e,m,L,paint);
+  function quad(a,b,c,e,L){
+   triangle(a,b,c,m,L);triangle(a,c,e,m,L);
   }
   const n=o.round?56:4;
   const ring=o.round?Array.from({length:n},(_,i)=>[Math.cos(i*2*Math.PI/n),Math.sin(i*2*Math.PI/n)]):[[-1,-1],[1,-1],[1,1],[-1,1]];
   const top=(a,b)=>point(x+a*X,sp>=0?Y:y,z+b*Z,(x+a*X)*w,(z+b*Z)*d);
   for(let i=0;i<n;i++){
    const [a,b]=ring[i],[c,e]=ring[(i+1)%n];
-   triangle(top(0,0),top(a,b),top(c,e),m,sp>=0?1.08:.62,m===1&&sp>=0);
+   triangle(top(0,0),top(a,b),top(c,e),m,sp>=0?1.04:.62);
    const nx=e-b,nz=a-c,len=Math.hypot(nx,nz);
    if(nx*sy+nz*cy<=0)continue;
    const L=.81+.09*nz/len-.115*nx/len;
    const edge=(f,g,j)=>point(x+f*X,j,z+g*Z,nx?(z+g*Z)*d:(x+f*X)*w,-j*h);
-   quad(edge(a,b,y),edge(c,e,y),edge(c,e,Y),edge(a,b,Y),L,m===1&&nz>0&&o.h*h>8);
+   quad(edge(a,b,y),edge(c,e,y),edge(c,e,Y),edge(a,b,Y),L);
   }
  }
  ctx.putImageData(frame,0,0);
